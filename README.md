@@ -30,3 +30,39 @@ string content = await provider.LoadTextFileAsync("myfile.txt");
 ```
 
 Full examples can be found in the [integration tests](https://github.com/yetanotherchris/CloudFileStore/tree/master/src/CloudFileStore.Tests/Integration).
+
+## Provider Setup
+
+### AWS S3
+1. Create an S3 bucket.
+2. In IAM, create a user with `s3:*` permissions on `arn:aws:s3:::<bucket>` and `arn:aws:s3:::<bucket>/*`, then generate an access key + secret key (or omit them to use `~/.aws/credentials`).
+```csharp
+var provider = new S3StorageProvider(new S3Configuration
+{
+    BucketName = "my-bucket",
+    AccessKey = "access-key",
+    SecretKey = "secret-key",
+    Region = "eu-west-1"
+});
+```
+
+### Azure Blob Storage
+1. Create a Storage Account and a Blob container (**Data storage → Containers → + Container**).
+2. Copy a connection string from **Security + networking → Access keys**.
+```csharp
+var provider = new AzureBlobStorageProvider(new AzureBlobConfiguration
+{
+    ContainerName = "my-container",
+    ConnectionString = "DefaultEndpointsProtocol=https;..."
+});
+```
+
+### Google Cloud Storage
+1. In **IAM & Admin → Service Accounts**, create a service account with the **Storage Admin** role and create/download a JSON key.
+2. Create a bucket under **Cloud Storage → Buckets** (and grant the service account **Storage Admin** on it if not inherited).
+3. Bind the downloaded JSON key into `GoogleCloudConfiguration` and set `BucketName`:
+```csharp
+var config = JsonSerializer.Deserialize<GoogleCloudConfiguration>(File.ReadAllText("google.json"));
+config.BucketName = "my-bucket";
+var provider = new GoogleCloudStorageProvider(config);
+```

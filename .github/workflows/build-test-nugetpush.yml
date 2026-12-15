@@ -34,8 +34,6 @@ jobs:
     uses: ./.github/workflows/integration-tests.yml
     with:
       dotnet-version: '11.0.x'
-    secrets:
-      GOOGLE_AUTH_JSON: ${{ secrets.GOOGLE_AUTH_JSON }}
 
   publish:
     needs: integration-tests

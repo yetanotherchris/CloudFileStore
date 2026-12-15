@@ -18,12 +18,20 @@ services:
     volumes:
       - ./test-data/azurite:/data
 
+  # Google Cloud Storage Emulator (fake-gcs-server)
+  fake-gcs-server:
+    image: fsouza/fake-gcs-server:latest
+    ports:
+      - "4443:4443"
+    command: ["-scheme", "http", "-port", "4443", "-external-url", "http://localhost:4443"]
+
   # Initialize buckets/containers
   init:
     image: amazon/aws-cli:latest
     depends_on:
       - moto
       - azurite
+      - fake-gcs-server
     environment:
       - AWS_ACCESS_KEY_ID=test
       - AWS_SECRET_ACCESS_KEY=test
@@ -46,17 +54,32 @@ services:
         # Create Azure container (with retries)
         echo "Creating Azure container..."
         for i in 1 2 3 4 5; do
-          response=$(curl -s -w "\n%{http_code}" -X PUT \
+          response=$$(curl -s -w "\n%{http_code}" -X PUT \
             "http://azurite:10000/devstoreaccount1/test-container?restype=container" \
-            -H "x-ms-date: $(date -u +"%a, %d %b %Y %H:%M:%S GMT")" \
+            -H "x-ms-date: $$(date -u +"%a, %d %b %Y %H:%M:%S GMT")" \
             -H "x-ms-version: 2021-08-06" \
             -H "Authorization: SharedKey devstoreaccount1:Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==")
-          status_code=$(echo "$response" | tail -n 1)
-          if [ "$status_code" = "201" ] || [ "$status_code" = "409" ]; then
-            echo "Azure container ready (status: $status_code)"
+          status_code=$$(echo "$$response" | tail -n 1)
+          if [ "$$status_code" = "201" ] || [ "$$status_code" = "409" ]; then
+            echo "Azure container ready (status: $$status_code)"
             break
           fi
-          echo "Retrying Azure container creation... ($i/5, status: $status_code)"
+          echo "Retrying Azure container creation... ($$i/5, status: $$status_code)"
+          sleep 5
+        done
+
+        # Create GCS bucket in fake-gcs-server (with retries)
+        echo "Creating GCS bucket..."
+        for i in 1 2 3 4 5; do
+          status_code=$$(curl -s -o /dev/null -w "%{http_code}" -X POST \
+            "http://fake-gcs-server:4443/storage/v1/b" \
+            -H "Content-Type: application/json" \
+            -d '{"name":"test-bucket"}')
+          if [ "$$status_code" = "200" ] || [ "$$status_code" = "409" ]; then
+            echo "GCS bucket ready (status: $$status_code)"
+            break
+          fi
+          echo "Retrying GCS bucket creation... ($$i/5, status: $$status_code)"
           sleep 5
         done
 

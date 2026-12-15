@@ -28,7 +28,6 @@ namespace CloudFileStore.Tests.Integration
             var builder = new ConfigurationBuilder()
                 .SetBasePath(Directory.GetCurrentDirectory())
                 .AddJsonFile("appsettings.json")
-                .AddJsonFile("google.json", optional: true)
                 .AddEnvironmentVariables();
 
             return builder.Build();
