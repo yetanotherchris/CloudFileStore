@@ -6,6 +6,12 @@ namespace CloudFileStore.GoogleCloud
     {
         public string BucketName { get; set; }
 
+        /// <summary>
+        /// Optional service URL for GCS-compatible emulators like fake-gcs-server. For example: http://localhost:4443
+        /// </summary>
+        [JsonIgnore]
+        public string ServiceUrl { get; set; }
+
         [JsonPropertyName("type")]
         public string Type { get; set; }
 

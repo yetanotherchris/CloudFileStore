@@ -21,12 +21,30 @@ namespace CloudFileStore.GoogleCloud
         {
             _configuration = configuration;
 
-            string json = JsonSerializer.Serialize(_configuration);
-            GoogleCredential credential = CredentialFactory
-                .FromJson<ServiceAccountCredential>(json)
-                .ToGoogleCredential();
+            if (!string.IsNullOrEmpty(_configuration.ServiceUrl))
+            {
+                string baseUri = _configuration.ServiceUrl.TrimEnd('/');
+                if (!baseUri.EndsWith("/storage/v1", StringComparison.OrdinalIgnoreCase))
+                {
+                    baseUri += "/storage/v1";
+                }
+                baseUri += "/";
 
-            _storageClient = StorageClient.Create(credential);
+                _storageClient = new StorageClientBuilder
+                {
+                    BaseUri = baseUri,
+                    UnauthenticatedAccess = true
+                }.Build();
+            }
+            else
+            {
+                string json = JsonSerializer.Serialize(_configuration);
+                GoogleCredential credential = CredentialFactory
+                    .FromJson<ServiceAccountCredential>(json)
+                    .ToGoogleCredential();
+
+                _storageClient = StorageClient.Create(credential);
+            }
         }
 
         public async Task<IEnumerable<string>> ListFilesAsync(int pageSize = 100, bool pagingEnabled = true)

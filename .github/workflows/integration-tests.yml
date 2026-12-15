@@ -8,10 +8,6 @@ on:
         required: false
         type: string
         default: '11.0.x'
-    secrets:
-      GOOGLE_AUTH_JSON:
-        description: 'Google Cloud service account JSON'
-        required: true
   workflow_dispatch:
     inputs:
       dotnet-version:
@@ -28,18 +24,6 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v6
 
-    # Google JSON auth key.
-    #
-    # Add a new key via https://console.cloud.google.com/iam-admin/serviceaccounts/
-    # (you can't retrieve an existing one, it's downloaded one-time)
-    #
-    - name: Write Google JSON auth to file
-      env:
-        SECRET_JSON: ${{ secrets.GOOGLE_AUTH_JSON }}
-      run: |
-        echo "$SECRET_JSON" > src/CloudFileStore.Tests/google.json
-        echo "google.json file size: $(wc -c < src/CloudFileStore.Tests/google.json) bytes"
-
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
       with:
@@ -51,7 +35,7 @@ jobs:
     - name: Build
       run: dotnet build --no-restore
 
-    - name: Start moto and Azurite services
+    - name: Start moto, Azurite, and fake-gcs-server services
       working-directory: src/CloudFileStore.Tests
       run: docker compose up -d
 
@@ -69,6 +53,9 @@ jobs:
         # Verify Azurite is responding
         timeout 10 bash -c 'until curl -s http://localhost:10000/devstoreaccount1?comp=list; do sleep 1; done' || echo "Azurite connection check timeout"
 
+        # Verify fake-gcs-server is responding
+        timeout 10 bash -c 'until curl -s http://localhost:4443/storage/v1/b > /dev/null 2>&1; do sleep 1; done' || echo "fake-gcs-server connection check timeout"
+
         echo "Services are ready!"
 
     - name: Display docker logs
@@ -79,6 +66,8 @@ jobs:
         docker compose logs moto
         echo "=== Azurite Logs ==="
         docker compose logs azurite
+        echo "=== fake-gcs-server Logs ==="
+        docker compose logs fake-gcs-server
         echo "=== Init Logs ==="
         docker compose logs init
 
